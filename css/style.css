@@ -56,7 +56,7 @@ p { margin: 0; }
 .figure b { display: block; font: 800 clamp(30px, 4vw, 44px)/1 "Red Hat Display", sans-serif; }
 .figure span { color: var(--band-muted); font-size: 14px; }
 .figure.hot b { color: #ff6fa0; }
-.map-scroll { overflow-x: auto; margin-top: 28px; }
+.map-scroll { overflow-x: auto; }
 .map { position: relative; min-width: 760px; height: 400px; }
 .map svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .map-hint { color: var(--band-muted); font-size: 14px; margin-top: 8px; }
@@ -65,6 +65,61 @@ p { margin: 0; }
 .node:focus { outline: none; }
 .node:focus-visible .ring, .node:hover .ring { stroke: #fff; stroke-width: 2; }
 .node.on .ring { stroke: #ff6fa0; stroke-width: 3; }
+
+/* device panel: opens as a circle growing out of the clicked device */
+.map-stage { position: relative; margin-top: 28px; min-height: 0; transition: min-height 420ms cubic-bezier(.65, 0, .25, 1); }
+/* while a device is open the stage grows so each case card has room */
+.map-stage:has(.device-panel.open) { min-height: 560px; }
+.map-stage .map-scroll { margin-top: 0; }
+.device-panel {
+  position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; gap: 14px;
+  padding: 18px 20px; border-radius: 14px; overflow: hidden;
+  background: linear-gradient(160deg, #13296a, #0b1f4b 60%); border: 1px solid #ffffff2a;
+  box-shadow: 0 24px 60px #00000066;
+  clip-path: circle(0 at var(--ox, 50%) var(--oy, 50%));
+  transition: clip-path 520ms cubic-bezier(.65, 0, .25, 1);
+}
+.device-panel.open { clip-path: circle(150% at var(--ox, 50%) var(--oy, 50%)); }
+.panel-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 12px; }
+.panel-head .eyebrow { font: 500 13px "Red Hat Mono", monospace; color: var(--band-muted); }
+.panel-head h2 span { font: 600 15px "Red Hat Text", sans-serif; color: #ff6fa0; margin-left: 8px; letter-spacing: 0; }
+.panel-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.device-panel .chip { color: #fff; border-color: #ffffff40; min-height: 36px; padding: 6px 12px; }
+.device-panel .chip[aria-pressed=true] { background: #ff3d7f; border-color: #ff3d7f; }
+.close { width: 40px; height: 40px; border-radius: 50%; border: 1px solid #ffffff40; background: transparent; color: #fff; font-size: 24px; line-height: 1; cursor: pointer; }
+.close:hover { background: #ffffff1a; }
+/* the cases sit side by side and scroll sideways, snapping to each card */
+.dcards { flex: 1; min-height: 0; display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px; }
+.dcard {
+  flex: 0 0 min(340px, 86%); scroll-snap-align: start; display: flex; flex-direction: column; gap: 10px;
+  color-scheme: light; background: var(--bg); color: var(--ink); border-radius: 12px; padding: 16px; overflow-y: auto;
+  border-top: 4px solid var(--ok);
+  animation: card-in 480ms cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(260ms + var(--i) * 70ms);
+}
+.dcard:has(.s-Diagnosed) { border-top-color: var(--warn); }
+.dcard:has(.s-Practice) { border-top-color: var(--accent); }
+.dcard header { display: flex; justify-content: space-between; align-items: center; }
+.dcard .id { font: 500 13px "Red Hat Mono", monospace; color: var(--muted); }
+.dcard dl { margin: 0; display: grid; gap: 2px; font-size: 14.5px; }
+.dcard dt { font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-top: 6px; }
+.dcard dd { margin: 0; }
+.dcard .btn { margin-top: auto; justify-content: center; font-size: 14px; min-height: 40px; }
+.mini-term { background: var(--term); color: var(--term-ink); font: 12.5px/1.45 "Red Hat Mono", monospace; padding: 8px 10px; border-radius: 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
+@keyframes card-in { from { opacity: 0; transform: translateY(18px) scale(.97); } }
+
+/* page transitions: the header stays, the page slides and fades in the menu's direction */
+.top { view-transition-name: topbar; }
+::view-transition-old(root) { animation: page-out 220ms ease-in both; }
+::view-transition-new(root) { animation: page-in 420ms cubic-bezier(.2, .8, .2, 1) both; }
+:root[data-dir=back]::view-transition-old(root) { animation-name: page-out-back; }
+:root[data-dir=back]::view-transition-new(root) { animation-name: page-in-back; }
+@keyframes page-out { to { opacity: 0; transform: translateX(-48px); } }
+@keyframes page-in { from { opacity: 0; transform: translateX(64px); } }
+@keyframes page-out-back { to { opacity: 0; transform: translateX(48px); } }
+@keyframes page-in-back { from { opacity: 0; transform: translateX(-64px); } }
+/* fallback for browsers without view transitions */
+#app.enter { animation: page-in 420ms cubic-bezier(.2, .8, .2, 1) both; }
+:root[data-dir=back] #app.enter { animation-name: page-in-back; }
 
 /* queue */
 .queue-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
@@ -162,5 +217,7 @@ a.ticket:hover { border-color: var(--accent); }
   .top nav { gap: 0; flex-wrap: nowrap; }
   .top nav a { padding: 8px 9px; }
   .map-hint .swipe { display: inline; }
+  .device-panel { padding: 14px; }
+  .panel-tools .chip { display: none; }
 }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { transition: none !important; animation: none !important; } }

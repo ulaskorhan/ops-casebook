@@ -72,8 +72,11 @@
             <div class="figure"><b>${QUEUED.length}</b><span>in the queue</span></div>
           </div>
         </div>
-        <div class="map-scroll"><div class="map" id="map"></div></div>
-        <p class="map-hint">Click a device with a number to see the cases that happened on it.<span class="swipe"> Swipe sideways to see the whole map.</span></p>
+        <div class="map-stage">
+          <div class="map-scroll"><div class="map" id="map"></div></div>
+          <div class="device-panel" id="panel" role="dialog" aria-modal="false" aria-labelledby="panel-title" hidden></div>
+        </div>
+        <p class="map-hint">Click a device with a number to see what went wrong there and how I fixed it.<span class="swipe"> Swipe sideways to see the whole map.</span></p>
       </div></section>
       <section class="band"><div class="wrap">
         <div class="queue-head"><h2>Case queue</h2>
@@ -194,11 +197,98 @@
       </div></section>`;
   }
 
+  /* ---------- device panel: what went wrong on one device, and how it was fixed ---------- */
+  const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // Where the device sits inside the map stage, so the panel can grow out of it.
+  function nodeOrigin(id) {
+    const g = document.querySelector(`#map [data-node="${id}"]`), stage = document.querySelector(".map-stage");
+    if (!g) return ["50%", "50%"];
+    const a = g.getBoundingClientRect(), b = stage.getBoundingClientRect();
+    return [`${a.left + a.width / 2 - b.left}px`, `${a.top + a.height / 2 - b.top}px`];
+  }
+
+  function panelCard(c, i) {
+    const fix = c.fix?.cmd ? `<div class="mini-term">${esc(c.fix.cmd)}</div>` : `<p>${esc(c.fix?.note || "")}</p>`;
+    return `
+      <article class="dcard" style="--i:${i}">
+        <header><span class="id">${esc(c.id)}</span><span class="status s-${esc(c.status)}">${esc(c.status)}</span></header>
+        <h3>${esc(c.title)}</h3>
+        <dl>
+          <dt>Problem</dt><dd>“${esc(c.ticket)}”</dd>
+          <dt>Root cause</dt><dd>${esc(c.cause)}</dd>
+          ${c.fix ? `<dt>${c.status === "Solved" ? "Fix" : "Next step"}</dt><dd>${fix}</dd>` : ""}
+          ${c.time ? `<dt>Time to fix</dt><dd>${esc(c.time)}</dd>` : ""}
+        </dl>
+        <a class="btn" href="#/case/${esc(c.id)}">Work through it step by step</a>
+      </article>`;
+  }
+
+  function openPanel(id) {
+    const panel = document.getElementById("panel");
+    const n = NODES.find((x) => x.id === id), list = casesOn(id);
+    const others = NODES.filter((x) => casesOn(x.id).length);
+    state.node = id;
+    panel.innerHTML = `
+      <div class="panel-head">
+        <div><p class="eyebrow">${esc(n.sub || "")}</p>
+          <h2 id="panel-title">${esc(n.label)} <span>${list.length} case${list.length > 1 ? "s" : ""}</span></h2></div>
+        <div class="panel-tools">
+          ${others.map((x) => `<button type="button" class="chip" data-node="${x.id}" aria-pressed="${x.id === id}">${esc(x.label)}</button>`).join("")}
+          ${list.length > 1 ? `<button type="button" class="close" data-scroll="-1" aria-label="Previous case">‹</button><button type="button" class="close" data-scroll="1" aria-label="Next case">›</button>` : ""}
+          <button type="button" class="close" data-clear aria-label="Close and show the whole map">×</button>
+        </div>
+      </div>
+      <div class="dcards">${list.map(panelCard).join("")}</div>`;
+    // The panel opens as a circle that grows from the clicked device (CSS reads --ox and --oy).
+    const [ox, oy] = nodeOrigin(id);
+    panel.style.setProperty("--ox", ox);
+    panel.style.setProperty("--oy", oy);
+    const wasOpen = panel.classList.contains("open");
+    panel.hidden = false;
+    if (!wasOpen) { panel.getBoundingClientRect(); panel.classList.add("open"); }
+    else panel.querySelector(".dcards").classList.add("swap");
+    drawMap();
+    renderTickets();
+    panel.querySelector("[data-clear]").focus({ preventScroll: true });
+  }
+
+  function closePanel() {
+    const panel = document.getElementById("panel"), id = state.node;
+    state.node = null;
+    drawMap();
+    renderTickets();
+    if (!panel || panel.hidden) return;
+    const [ox, oy] = nodeOrigin(id);
+    panel.style.setProperty("--ox", ox);
+    panel.style.setProperty("--oy", oy);
+    panel.classList.remove("open");
+    // Hide it once the shrinking animation is done (straight away if motion is reduced).
+    const done = () => { if (!panel.classList.contains("open")) panel.hidden = true; };
+    setTimeout(done, reduceMotion() ? 0 : 560); // 560 ms = the 520 ms clip-path transition plus a little
+    document.querySelector(`#map [data-node="${id}"]`)?.focus({ preventScroll: true });
+  }
+
   /* ---------- routing and clicks ---------- */
+  // Pages in menu order. Moving right slides the new page in from the right, moving left from the left.
+  const ORDER = { "": 0, case: 1, method: 2, about: 3 };
+  let lastPage = null;
+
   function route() {
+    const [page, id] = location.hash.replace(/^#\/?/, "").split("/");
+    const from = lastPage;
+    lastPage = page;
+    document.documentElement.dataset.dir = (ORDER[page] ?? 0) >= (ORDER[from] ?? 0) ? "forward" : "back";
+    const render = () => show(page, id);
+    if (from === null || reduceMotion() || document.hidden) render();
+    // The browser still runs render if it has to skip the animation; .ready.catch hides that harmless error.
+    else if (document.startViewTransition) document.startViewTransition(render).ready.catch(() => {});
+    else { render(); app.classList.remove("enter"); app.getBoundingClientRect(); app.classList.add("enter"); }
+  }
+
+  function show(page, id) {
     mapObserver.disconnect();
-    const h = location.hash.replace(/^#\/?/, "");
-    const [page, id] = h.split("/");
+    state.node = null;
     document.querySelectorAll(".top nav a").forEach((a) => a.toggleAttribute("aria-current", a.getAttribute("href") === `#/${page === "case" ? "" : page}`));
     document.querySelectorAll(".top nav a[aria-current]").forEach((a) => a.setAttribute("aria-current", "page"));
     if (page === "case") casePage(id);
@@ -209,11 +299,20 @@
     state.keepScroll = false;
   }
   document.addEventListener("click", (e) => {
-    const t = e.target.closest("[data-area],[data-node],[data-clear],[data-step],[data-quiz]");
+    const t = e.target.closest("[data-area],[data-node],[data-clear],[data-scroll],[data-step],[data-quiz]");
     if (!t) return;
     if (t.dataset.area) { state.area = t.dataset.area; document.querySelectorAll("[data-area]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.area === state.area)); renderTickets(); }
-    else if (t.dataset.node) { const id = t.dataset.node; if (!casesOn(id).length) return; state.node = state.node === id ? null : id; drawMap(); renderTickets(); }
-    else if (t.hasAttribute("data-clear")) { state.node = null; drawMap(); renderTickets(); }
+    else if (t.dataset.node) {
+      const id = t.dataset.node;
+      if (!casesOn(id).length) return;
+      if (state.node === id && t.closest("#map")) closePanel(); else openPanel(id);
+    }
+    else if (t.hasAttribute("data-clear")) closePanel();
+    else if (t.dataset.scroll) {
+      // Arrow buttons move the card row by one card width.
+      const row = document.querySelector(".dcards"), card = row.querySelector(".dcard");
+      row.scrollBy({ left: +t.dataset.scroll * (card.offsetWidth + 14), behavior: reduceMotion() ? "auto" : "smooth" });
+    }
     else if (t.dataset.step) {
       const id = location.hash.split("/")[2], c = CASES.find((x) => x.id === id);
       state.shown[id] = t.dataset.step === "all" ? c.steps.length : (state.shown[id] ?? 1) + 1;
@@ -229,6 +328,7 @@
     }
   });
   document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && state.node) { closePanel(); return; }
     const n = e.target.closest?.("[data-node]");
     if (n && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); n.dispatchEvent(new MouseEvent("click", { bubbles: true })); }
   });
