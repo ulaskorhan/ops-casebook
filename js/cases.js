@@ -83,7 +83,13 @@ const CASES = [
     cause: "nginx was stopped and disabled by a manual admin action, not by a crash or a config error.",
     fix: { cmd: "sudo systemctl enable --now nginx", out: "Created symlink /etc/systemd/system/multi-user.target.wants/nginx.service → /usr/lib/systemd/system/nginx.service.",
       note: "enable recreates the boot link, --now starts the service at once." },
-    verify: { cmd: "curl -I http://localhost && sudo ./check.sh", out: "HTTP/1.1 200 OK\nServer: nginx/1.24.0 (Ubuntu)\n\n[ OK ] nginx is running\n[ OK ] nginx is enabled at boot\n[ OK ] http://localhost/ answers 200" }
+    verify: { cmd: "curl -I http://localhost && sudo ./check.sh", out: "HTTP/1.1 200 OK\nServer: nginx/1.24.0 (Ubuntu)\n\n[ OK ] nginx is running\n[ OK ] nginx is enabled at boot\n[ OK ] http://localhost/ answers 200" },
+    repeat: {
+      date: "2026-12-04", time: "about 5 minutes of hands-on work (my estimate)",
+      cmd: "sudo ss -tlnp | grep ':80'      # on ops-lnx01\ncurl -I http://192.168.252.2     # on the Mac, the customer's view",
+      out: "LISTEN 0      511          0.0.0.0:80         0.0.0.0:*    users:((\"nginx\",pid=14132,fd=5),(\"nginx\",pid=14131,fd=5))\nLISTEN 0      511             [::]:80            [::]:*    users:((\"nginx\",pid=14132,fd=6),(\"nginx\",pid=14131,fd=6))\n\nHTTP/1.1 200 OK\nServer: nginx/1.24.0 (Ubuntu)\nDate: Fri, 04 Dec 2026 10:59:07 GMT",
+      note: "Done from memory, this time testing from outside first (ping and curl from the Mac) and checking nginx -t before starting. check.sh gave three OK lines (output not saved)."
+    }
   },
   {
     id: "LNX-02", node: "mac", area: "Linux", level: "Basic", status: "Solved",
