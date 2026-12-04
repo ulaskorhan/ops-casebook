@@ -40,6 +40,13 @@ const CASES = [
       { title: "Confirm what the customer sees", cmd: "curl -I http://localhost",
         out: "curl: (7) Failed to connect to localhost port 80 after 0 ms: Couldn't connect to server",
         note: "No HTTP answer at all. A running web server with a problem would still answer, for example with 404 or 502." },
+      { title: "Is the network fine? Test from outside, like the customer", cmd: "ping -c 4 192.168.252.2\ncurl -I http://192.168.252.2",
+        out: "64 bytes from 192.168.252.2: icmp_seq=0 ttl=64 time=0.796 ms\n...\n4 packets transmitted, 4 packets received, 0.0% packet loss\n\ncurl: (7) Failed to connect to 192.168.252.2 port 80 after 1003 ms: Couldn't connect to server",
+        note: "From my repeat run on 4 Dec, on the Mac. The server answers ping, so the network works. curl fails fast with error 7, not a timeout (error 28), so the server is reachable but nothing accepts connections on port 80.",
+        quiz: { q: "Ping works but curl fails with error 7 after about a second. Where is the problem?", options: [
+          { t: "In the network between the Mac and the server", ok: false, why: "Then ping would fail too, and curl would hang until it timed out (error 28)." },
+          { t: "On the server: nothing is listening on port 80", ok: true, why: "Right. The machine is reachable, but the service is not accepting connections." },
+          { t: "In DNS", ok: false, why: "We used the IP address, so DNS is not involved at all." } ] } },
       { title: "Is anything listening on port 80?", cmd: "sudo ss -tlnp | grep ':80'",
         out: "(no output)",
         note: "Nothing listens, so this is not a firewall or network problem. The web server itself is not running." },
@@ -53,10 +60,26 @@ const CASES = [
       { title: "Did it crash, or was it stopped?", cmd: "journalctl -u nginx --no-pager -n 20",
         out: "Nov 22 09:42:14 ops-lnx01 systemd[1]: Stopping nginx.service - A high performance web server and a reverse proxy server...\nNov 22 09:42:14 ops-lnx01 systemd[1]: nginx.service: Deactivated successfully.\nNov 22 09:42:14 ops-lnx01 systemd[1]: Stopped nginx.service - A high performance web server and a reverse proxy server.",
         note: "A clean, controlled stop: no error, no exit code." },
+      { title: "Is it safe to start again?", cmd: "sudo nginx -t",
+        out: "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful",
+        note: "From my repeat run on 4 Dec. The config is valid, so starting nginx will not fail on a config error." },
       { title: "Who did it?", cmd: "sudo grep nginx /var/log/auth.log | tail -5",
         out: "2026-11-22T08:33:14.791414+00:00 ops-lnx01 sudo:   ubuntu : TTY=pts/0 ; PWD=/home/ubuntu ; USER=root ; COMMAND=/usr/bin/apt install -y nginx git",
         note: "The stop is not there, because sudo logs only the command that was typed (./break.sh), not what the script runs. Searching for COMMAND finds it. Also note the time: auth.log is UTC (08:42), the journal is local time (09:42)." }
     ],
+    reasoning: {
+      evidence: [
+        { seen: "ping: 0% packet loss", means: "The server is up and the network to it works." },
+        { seen: "curl: error 7 after 1 s", means: "Refused, not timed out: the server answers, but nothing accepts connections on port 80." },
+        { seen: "ss on :80: no output", means: "No process listens on port 80, and nothing else has taken the port." },
+        { seen: "Active: inactive (dead)", means: "nginx is stopped. A crash would show failed." },
+        { seen: "Loaded: ...; disabled", means: "It will also stay down after a reboot." },
+        { seen: "journal: Deactivated successfully", means: "A clean, controlled stop with no error. Someone or something stopped it." },
+        { seen: "nginx -t: test is successful", means: "The config is valid, so it is safe to start." }
+      ],
+      conclusion: "Network, port and config are all fine. The only fault is that nginx was stopped and disabled. Start it and turn the start at boot back on, then verify from the customer's side. In a real job I would first check the change log, in case someone stopped it on purpose.",
+      tool: "The status output names nginx.service, loaded from /usr/lib/systemd/system. That makes it a systemd unit, and systemd units are controlled with systemctl. The nginx command itself only tests and reloads its own config."
+    },
     cause: "nginx was stopped and disabled by a manual admin action, not by a crash or a config error.",
     fix: { cmd: "sudo systemctl enable --now nginx", out: "Created symlink /etc/systemd/system/multi-user.target.wants/nginx.service → /usr/lib/systemd/system/nginx.service.",
       note: "enable recreates the boot link, --now starts the service at once." },

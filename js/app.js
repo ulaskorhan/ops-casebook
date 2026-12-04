@@ -111,6 +111,22 @@
     document.getElementById("tickets").innerHTML = nodeNote + (done + queued || `<p class="empty">No cases match this filter yet.</p>`);
   }
 
+  /* ---------- evidence to conclusion: why the fix is the right one ---------- */
+  function reasoning(r) {
+    const rows = r.evidence.map((e, i) => `
+      <li style="--i:${i}"><code>${esc(e.seen)}</code><span class="arrow" aria-hidden="true">→</span><span>${esc(e.means)}</span></li>`).join("");
+    return `
+      <section class="reasoning">
+        <h2>How I reached the fix</h2>
+        <p class="note">What each result showed, and what it ruled out.</p>
+        <ol class="evidence">${rows}</ol>
+        <div class="verdict">
+          <div><h3>Conclusion</h3><p>${esc(r.conclusion)}</p></div>
+          ${r.tool ? `<div><h3>Why this tool</h3><p>${esc(r.tool)}</p></div>` : ""}
+        </div>
+      </section>`;
+  }
+
   /* ---------- one case, worked step by step ---------- */
   function casePage(id) {
     const c = CASES.find((x) => x.id === id);
@@ -146,6 +162,7 @@
         <div class="progress" aria-label="Step ${shown} of ${total}">${c.steps.map((_, i) => `<i class="${i < shown ? "done" : ""}"></i>`).join("")}</div>
         ${steps}
         <div class="controls">${all ? "" : `<button type="button" class="btn" data-step="next">Next step (${shown + 1} of ${total})</button><button type="button" class="btn ghost" data-step="all">Show all steps</button>`}</div>
+        ${all && c.reasoning ? reasoning(c.reasoning) : ""}
         ${all ? `<div class="outcome">
           <div class="box"><h3>Root cause</h3><p>${esc(c.cause)}</p></div>
           ${box("Fix", c.fix)}${box("Verification", c.verify)}
