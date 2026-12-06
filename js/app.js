@@ -166,7 +166,7 @@
         ${all ? `<div class="outcome">
           <div class="box"><h3>Root cause</h3><p>${esc(c.cause)}</p></div>
           ${box("Fix", c.fix)}${box("Verification", c.verify)}
-          ${c.repeat ? `<div class="box"><h3>Repeat run, ${esc(c.repeat.date)}</h3><p class="note" style="margin-top:0">Time: ${esc(c.repeat.time)}</p>${term(c.repeat.cmd, c.repeat.out)}<p class="note">${esc(c.repeat.note)}</p></div>` : ""}
+          ${c.repeat ? `<div class="box"><h3>Repeat run, ${esc(c.repeat.date)}</h3>${c.repeat.time ? `<p class="note" style="margin-top:0">Time: ${esc(c.repeat.time)}</p>` : ""}${term(c.repeat.cmd, c.repeat.out)}<p class="note">${esc(c.repeat.note)}</p></div>` : ""}
           ${c.lesson ? `<div class="box"><h3>Why it matters</h3><p>${esc(c.lesson)}</p></div>` : ""}
           ${c.learned ? `<div class="box"><h3>What I learned</h3><p>${esc(c.learned)}</p></div>` : ""}
           ${c.after ? `<div class="box"><h3>Follow-on case</h3><p><a href="#/case/${esc(c.after)}">${esc(c.after)}: ${esc(CASES.find((x) => x.id === c.after).title)}</a></p></div>` : ""}

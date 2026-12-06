@@ -115,11 +115,39 @@ const CASES = [
         note: "No output means no process has it open. I did not save this output.",
         quiz: { q: "It is a log that a program may still be writing to. rm or truncate?", options: [
           { t: "rm", ok: false, why: "If a process still has the file open, rm only removes the name. The space stays used until the process closes it, and df still shows 97%." },
-          { t: "truncate -s 0", ok: true, why: "Right for a log: the space is freed at once and the program keeps writing to the same file. Never on a database or other data file." } ] } }
+          { t: "truncate -s 0", ok: true, why: "Right for a log: the space is freed at once and the program keeps writing to the same file. Never on a database or other data file." } ] } },
+      { title: "Any deleted files that are still held open?", cmd: "sudo lsof +L1",
+        out: "(no output)",
+        note: "From my repeat run on 6 Dec. +L1 lists open files with fewer than one name left: files someone deleted while a program still had them open. Their space is only freed when the program closes them. If one shows up, its data is still reachable at /proc/<PID>/fd/<FD>: copy it to another disk to keep it, or run truncate -s 0 on that path to free the space without restarting anything. Typical symptom: df says the disk is full but du cannot find where.",
+        quiz: { q: "df says 97% full, but du cannot find the big file. What is the most likely cause?", options: [
+          { t: "du is broken", ok: false, why: "du counts files by their names. A file with no name left is invisible to it, but still uses space." },
+          { t: "A deleted file is still held open by a process", ok: true, why: "Right. lsof +L1 finds it. Restart the process, or truncate it through /proc/<PID>/fd/<FD>." },
+          { t: "The disk is faulty", ok: false, why: "Possible in theory, but the deleted-but-open file is far more common. Check lsof +L1 first." } ] } },
+      { title: "Is the content worth keeping?", cmd: "sudo head -c 300 /var/log/lab-app/debug.log | xxd | head -5",
+        out: "00000000: 0000 0000 0000 0000 0000 0000 0000 0000  ................\n00000010: 0000 0000 0000 0000 0000 0000 0000 0000  ................\n00000020: 0000 0000 0000 0000 0000 0000 0000 0000  ................\n00000030: 0000 0000 0000 0000 0000 0000 0000 0000  ................\n00000040: 0000 0000 0000 0000 0000 0000 0000 0000  ................",
+        note: "From my repeat run on 6 Dec. head -c reads only the first 300 bytes, so it is safe on a huge file. Only zeros: no log text to keep. tail -n 1000 would be a bad idea here, because a file without line breaks makes tail read all of it." }
     ],
+    reasoning: {
+      evidence: [
+        { seen: "df: 97% on /", means: "/var is part of the root filesystem, so the whole system is short of space." },
+        { seen: "du: /var/log is the biggest", means: "The space is in the logs, not in packages or caches." },
+        { seen: "find: one 9 to 12 GB debug.log", means: "A single file explains almost all of it." },
+        { seen: "lsof on the file: no output", means: "No program has it open, so deleting or emptying it frees the space at once." },
+        { seen: "lsof +L1: no output", means: "No deleted files are hiding space." },
+        { seen: "xxd: only zeros", means: "Nothing worth keeping, so no archive is needed." }
+      ],
+      conclusion: "One forgotten debug log filled the root filesystem. Empty it, check that df drops, then find out why it grew: a log level left on DEBUG, or a log that logrotate does not cover.",
+      tool: "truncate -s 0 empties the file but keeps it, so it is safe even if a program is still writing to it. rm removes only the name: if the file is open, the space stays used until that program closes it."
+    },
     cause: "One debug log, /var/log/lab-app/debug.log, had grown to 12 GB.",
-    fix: { cmd: "sudo truncate -s 0 /var/log/lab-app/debug.log", note: "If the content may be needed, save the end first with tail -n 1000. Output not saved." },
+    fix: { cmd: "sudo truncate -s 0 /var/log/lab-app/debug.log", note: "If the content may be needed, look at it first and save the end with tail -n 1000 if it is text. Output not saved." },
     verify: { cmd: "df -h /", out: "Filesystem      Size  Used Avail Use% Mounted on\n/dev/sda1        14G  2.4G   12G  18% /" },
+    repeat: {
+      date: "2026-12-06",
+      cmd: "df -h /\nsudo truncate -s 0 /var/log/lab-app/debug.log\ndf -h /\nsudo ./check.sh",
+      out: "Filesystem      Size  Used Avail Use% Mounted on\n/dev/sda1        14G   14G  415M  97% /\n\nFilesystem      Size  Used Avail Use% Mounted on\n/dev/sda1        14G  3.6G   10G  27% /\n\n[ OK ] /var is 27% used (threshold 90%)",
+      note: "Repeat run, with check.sh first to see the healthy baseline (31%). New this time: lsof +L1 for deleted-but-open files, and a look inside the file with xxd before emptying it. Between break and fix, df dropped from 97% to 94% without my doing anything; I did not find out why."
+    },
     after: "PKG-01"
   },
   {
