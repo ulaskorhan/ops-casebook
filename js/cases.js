@@ -151,6 +151,45 @@ const CASES = [
     after: "PKG-01"
   },
   {
+    id: "LNX-02G", node: "mac", area: "Linux", level: "Intermediate", status: "Practice",
+    date: "2026-12-06",
+    title: "A deleted file that still uses space",
+    ticket: "Practice: df says the disk is full, but the big file is already deleted.",
+    skills: ["lsof +L1", "/proc", "truncate", "kill"],
+    runbook: "linux/scenarios/02-disk-full/runbook.md",
+    steps: [
+      { title: "Set up a ghost file on purpose", cmd: "fallocate -l 500M ~/ghost.log\nsleep 3600 >> ~/ghost.log &\nrm ~/ghost.log",
+        note: "A safe test in my home folder. sleep does nothing for an hour, but >> keeps the file open for writing. Then I delete it. The df outputs before and after rm were not saved." },
+      { title: "Find it", cmd: "sudo lsof +L1",
+        out: "COMMAND  PID   USER   FD   TYPE DEVICE  SIZE/OFF NLINK   NODE NAME\nsleep   5868 ubuntu    1w   REG    8,1 524288000     0 346254 /home/ubuntu/ghost.log (deleted)",
+        note: "sleep (PID 5868) still holds it on file descriptor 1 (stdout), open for writing. NLINK 0 means no names are left. 524288000 bytes is 500 MB.",
+        quiz: { q: "What does NLINK 0 mean?", options: [
+          { t: "The file is empty", ok: false, why: "The size column says 524288000 bytes. NLINK counts names, not content." },
+          { t: "The file has no names left: it was deleted, but is still open", ok: true, why: "Right. The data stays until the last process closes it." },
+          { t: "No process has the file open", ok: false, why: "Then lsof would not list it at all." } ] } },
+      { title: "Look at it through /proc", cmd: "ls -l /proc/5868/fd/",
+        out: "total 0\nlrwx------ 1 ubuntu ubuntu 64 Dec  6 15:52 0 -> /dev/pts/0\nl-wx------ 1 ubuntu ubuntu 64 Dec  6 15:52 1 -> '/home/ubuntu/ghost.log (deleted)'\nlrwx------ 1 ubuntu ubuntu 64 Dec  6 15:52 2 -> /dev/pts/0",
+        note: "Every program has 0 (input), 1 (output) and 2 (errors). 0 and 2 point to my terminal, 1 to the deleted file. My mistake on the way: I typed /proc/PID/5868/fd/. PID is a placeholder to replace, not to keep. Tip: PID=5868, then use $PID." },
+      { title: "Recover the content", cmd: "cp /proc/5868/fd/1 ~/ghost-recovered.log && ls -lh ~/ghost-recovered.log",
+        out: "-rw-rw-r-- 1 ubuntu ubuntu 500M Dec  6 15:55 /home/ubuntu/ghost-recovered.log",
+        note: "The \"deleted\" file is back as a normal file. On a full disk, copy it to another disk instead." }
+    ],
+    reasoning: {
+      evidence: [
+        { seen: "lsof +L1: sleep, 1w, NLINK 0", means: "A running process still writes to a file that has no name left." },
+        { seen: "/proc/5868/fd/1 -> (deleted)", means: "The data is still reachable through the process." },
+        { seen: "cp from /proc: 500M", means: "The content can be saved before freeing the space." }
+      ],
+      conclusion: "rm only removed the name. The space comes back when the process closes the file: either restart the process, or empty the file through /proc without any downtime.",
+      tool: "truncate on /proc/<PID>/fd/<FD> empties the open file in place, so the program keeps running. A restart also works, but may need a change and a maintenance window."
+    },
+    cause: "A process (sleep, PID 5868) still held the deleted ghost.log open, so its 500 MB stayed in use.",
+    fix: { cmd: "truncate -s 0 /proc/5868/fd/1 && df -h /", out: "Filesystem      Size  Used Avail Use% Mounted on\n/dev/sda1        14G  3.8G  9.7G  29% /",
+      note: "The space is freed while sleep is still running." },
+    verify: { cmd: "kill 5868 && sudo lsof +L1", out: "[1]+  Terminated              sleep 3600 >> ~/ghost.log",
+      note: "The process is gone and lsof +L1 prints nothing: no ghost files left. pgrep sleep afterwards was also empty." }
+  },
+  {
     id: "PKG-01", node: "mac", area: "Linux", level: "Intermediate", status: "Solved",
     date: "2026-11-23",
     title: "apt is broken after the full disk",
