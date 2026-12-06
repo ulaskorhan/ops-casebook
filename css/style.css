@@ -42,7 +42,9 @@ p { margin: 0; }
 
 /* header */
 .top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 14px; background: var(--band); color: var(--band-ink); }
-.brand { white-space: nowrap; font-family: "Red Hat Display", sans-serif; font-weight: 800; font-size: 20px; text-decoration: none; }
+.brand img { display: block; border-radius: 7px; box-shadow: 0 0 0 1px #ffffff40; transition: transform 300ms cubic-bezier(.2, .8, .2, 1); }
+.brand:hover img { transform: rotate(-8deg) scale(1.08); }
+.brand { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; font-family: "Red Hat Display", sans-serif; font-weight: 800; font-size: 20px; text-decoration: none; }
 .top nav { display: flex; gap: 6px; flex-wrap: wrap; }
 .top nav a { text-decoration: none; padding: 8px 12px; border-radius: 8px; color: var(--band-muted); }
 .top nav a:hover, .top nav a[aria-current=page] { color: #fff; background: #ffffff1a; }
