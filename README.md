@@ -1,6 +1,6 @@
 # Ops Casebook
 
-**Work in progress. Private for now, public later.**
+**Live: https://ulaskorhan.github.io/ops-casebook/** (work in progress, new cases are added as I run them)
 
 A small website that presents the incidents from my operations lab
 ([operations-technician-simulation](https://github.com/ulaskorhan/operations-technician-simulation))
@@ -36,5 +36,5 @@ Then open http://localhost:8123.
 
 ## Publishing
 
-GitHub Pages for a private repository needs a paid plan. The plan is to make this repository public
-when the site is ready and then turn on Pages (Settings, Pages, deploy from the `main` branch, root folder).
+GitHub Pages serves the `main` branch from the root folder. Every push to `main` updates the live site
+within a minute or two.
