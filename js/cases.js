@@ -238,7 +238,7 @@ const CASES = [
       date: "2026-12-07",
       cmd: "sudo nginx -t                  # find the error\nsudo nano +22 /etc/nginx/sites-enabled/default   # add the missing ;\nsudo nginx -t && sudo systemctl restart nginx && sudo ./check.sh",
       out: "2026/12/07 10:26:35 [emerg] 3036#3036: invalid parameter \"listen\" in /etc/nginx/sites-enabled/default:23\nnginx: configuration file /etc/nginx/nginx.conf test failed\n\nnginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n[ OK ] nginx config syntax is valid\n[ OK ] nginx is running\n[ OK ] http://localhost/ answers 200",
-      note: "Two honest details. First, break.sh refused to run: I had not run restore.sh after the first run on 23 Nov, so the old backup was still there. Running restore.sh first fixed that, which taught me to always clean up after a ticket. Second, right after the fix in nano I restarted nginx before testing. It worked because the fix was right, but the safe order is test first, then restart, as in the last line above."
+      note: "Two honest details. First, break.sh refused to run: I had not run restore.sh after the first run on 23 Nov, so the old backup was still there. Running restore.sh first fixed that, which taught me to always clean up after a ticket. Second, right after the fix in nano I restarted nginx before testing. It worked because the fix was right, but the safe order is test first, then restart, as in the last line above. Afterwards restore.sh ran cleanly: config restored from the backup, nginx -t ok, nginx active.
     }
   },
   {
