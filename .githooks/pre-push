@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# git runs this before every push. If the JavaScript check fails, the push is cancelled,
+# so a broken file never reaches GitHub Pages.
+# Turned on once per clone with: git config core.hooksPath .githooks
+set -euo pipefail
+
+echo "Checking JavaScript syntax before push..."
+"$(git rev-parse --show-toplevel)/scripts/check-js.sh" || {
+    echo "Push cancelled: fix the file above, then push again."
+    exit 1
+}

@@ -34,6 +34,18 @@ python3 -m http.server 8123
 
 Then open http://localhost:8123.
 
+## Check before pushing
+
+A single typo in a JavaScript file makes the whole site blank, so every push is checked first:
+
+```bash
+git config core.hooksPath .githooks   # once per clone: turns on the pre-push hook
+scripts/check-js.sh                   # or run the check by hand
+```
+
+`scripts/check-js.sh` compiles each file in `js/` with macOS's built-in JavaScript engine (no Node.js needed).
+If a file does not parse, `.githooks/pre-push` cancels the push.
+
 ## Publishing
 
 GitHub Pages serves the `main` branch from the root folder. Every push to `main` updates the live site
