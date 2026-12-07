@@ -48,5 +48,9 @@ If a file does not parse, `.githooks/pre-push` cancels the push.
 
 ## Publishing
 
+`index.html` loads the CSS and JS with a version tag (`?v=2026-12-07`). When a CSS or JS file changes, change the
+date in all three tags. The new address makes browsers fetch the new file instead of a copy they saved earlier.
+
+
 GitHub Pages serves the `main` branch from the root folder. Every push to `main` updates the live site
 within a minute or two.
