@@ -240,3 +240,7 @@ a.ticket:hover { border-color: var(--accent); }
   .panel-tools .chip { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { transition: none !important; animation: none !important; } }
+
+/* "What the break script did": the simulated fault, shown before the steps. */
+.box.broke { margin: 0 0 24px; border-left: 4px solid var(--accent); }
+.box.broke .note { margin-bottom: 0; }

@@ -160,6 +160,7 @@
       </div></section>
       <section class="band"><div class="wrap">
         <div class="progress" aria-label="Step ${shown} of ${total}">${c.steps.map((_, i) => `<i class="${i < shown ? "done" : ""}"></i>`).join("")}</div>
+        ${c.broke ? `<div class="box broke"><h3>What the break script did</h3>${term(c.broke.cmd)}<p class="note">${esc(c.broke.note)}</p></div>` : ""}
         ${steps}
         <div class="controls">${all ? "" : `<button type="button" class="btn" data-step="next">Next step (${shown + 1} of ${total})</button><button type="button" class="btn ghost" data-step="all">Show all steps</button>`}</div>
         ${all && c.reasoning ? reasoning(c.reasoning) : ""}

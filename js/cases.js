@@ -36,6 +36,8 @@ const CASES = [
     ticket: "The website on ops-lnx01 is down.",
     skills: ["systemctl", "journalctl", "ss", "curl", "auth.log"],
     runbook: "linux/scenarios/01-service-down/runbook.md",
+    broke: { cmd: "systemctl stop nginx\nsystemctl disable nginx",
+      note: "The break script stops nginx and removes it from the boot list, as if someone had shut it down on purpose. The program and its config are untouched." },
     steps: [
       { title: "Confirm what the customer sees", cmd: "curl -I http://localhost",
         out: "curl: (7) Failed to connect to localhost port 80 after 0 ms: Couldn't connect to server",
@@ -98,6 +100,8 @@ const CASES = [
     ticket: "Monitoring alert: /var on ops-lnx01 is almost full.",
     skills: ["df", "du", "find", "lsof", "truncate"],
     runbook: "linux/scenarios/02-disk-full/runbook.md",
+    broke: { cmd: "mkdir -p /var/log/lab-app\nfallocate -l <free space minus 3%>K /var/log/lab-app/debug.log",
+      note: "The break script works out how much space is free and creates one big file that fills the disk to about 97%, like a debug log left running. It always keeps at least 3% (or 300 MB) free so the system stays usable." },
     steps: [
       { title: "How full, and which filesystem?", cmd: "df -h",
         out: "Filesystem      Size  Used Avail Use% Mounted on\n/dev/sda1        14G   14G  415M  97% /\n/dev/sda16      891M   61M  768M   8% /boot\n/dev/sda15       98M  6.4M   92M   7% /boot/efi",
@@ -217,6 +221,8 @@ const CASES = [
     ticket: "After a colleague's change, the website on ops-lnx01 is down.",
     skills: ["nginx -t", "&&", "nano"],
     runbook: "linux/scenarios/03-config-error/runbook.md",
+    broke: { cmd: "sed -i '0,/listen 80 default_server;/s//listen 80 default_server/' /etc/nginx/sites-available/default\nsystemctl restart nginx",
+      note: "The break script plays the colleague: sed edits the file without opening it and removes one semicolon from the first listen line. Then it restarts nginx, which refuses to start with the broken config. nginx itself is fine. Only its config is wrong." },
     steps: [
       { title: "Test the config before restarting anything", cmd: "sudo nginx -t && sudo systemctl restart nginx && sudo ./check.sh",
         out: "2026/11/23 07:58:13 [emerg] 4863#4863: invalid parameter \"listen\" in /etc/nginx/sites-enabled/default:23\nnginx: configuration file /etc/nginx/nginx.conf test failed",
@@ -227,7 +233,13 @@ const CASES = [
     ],
     cause: "A missing ; at the end of listen 80 default_server on line 22.",
     fix: { cmd: "sudo nano -l +22 /etc/nginx/sites-available/default\nsudo nginx -t && sudo systemctl restart nginx", note: "sites-enabled/default is a link to sites-available/default: the same file." },
-    verify: { note: "Output not saved. Later that morning the Ansible run's nginx -t task returned ok (AUTO-01)." }
+    verify: { note: "Output not saved. Later that morning the Ansible run's nginx -t task returned ok (AUTO-01)." },
+    repeat: {
+      date: "2026-12-07",
+      cmd: "sudo nginx -t                  # find the error\nsudo nano +22 /etc/nginx/sites-enabled/default   # add the missing ;\nsudo nginx -t && sudo systemctl restart nginx && sudo ./check.sh",
+      out: "2026/12/07 10:26:35 [emerg] 3036#3036: invalid parameter \"listen\" in /etc/nginx/sites-enabled/default:23\nnginx: configuration file /etc/nginx/nginx.conf test failed\n\nnginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n[ OK ] nginx config syntax is valid\n[ OK ] nginx is running\n[ OK ] http://localhost/ answers 200",
+      note: "Two honest details. First, break.sh refused to run: I had not run restore.sh after the first run on 23 Nov, so the old backup was still there. Running restore.sh first fixed that, which taught me to always clean up after a ticket. Second, right after the fix in nano I restarted nginx before testing. It worked because the fix was right, but the safe order is test first, then restart, as in the last line above."
+    }
   },
   {
     id: "AUTO-01", node: "mac", area: "Automation", level: "Intermediate", status: "Solved",
@@ -277,6 +289,8 @@ const CASES = [
     ticket: "The deployment of the new web version never finishes.",
     skills: ["k3s", "kubectl describe", "Events", "rollout undo"],
     runbook: "kubernetes/scenarios/01-pod-not-starting/runbook.md",
+    broke: { cmd: "kubectl apply -f broken-image-tag.yaml",
+      note: "The break script rolls out a new version of the web deployment that points at an image tag that does not exist (nginx:1.27.99-lab), like a typo in a release." },
     steps: [
       { title: "Look at the pods", cmd: "sudo kubectl get pods -n ops-lab",
         out: "NAME                   READY   STATUS              RESTARTS   AGE\nweb-544c99b496-b8l97   0/1     ContainerCreating   0          19s\nweb-544c99b496-w6dc4   0/1     ContainerCreating   0          19s\nweb-6f6b8d684b-fdxbj   0/1     ErrImagePull        0          5s",
